@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASEAN Trade Flows</title>
+<meta name="description" content="MASC-SEA dashboard: ASEAN goods trade by partner and HS chapter, from UN Comtrade. Refreshed automatically.">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11,11,11,0.10);
+    --band: rgba(25,25,25,0.06);
+    --s-CHN: #257de0; --s-USA: #f47230; --s-JPN: #00b894;
+    --s-EU27: #f2a600; --s-ASEAN: #ee7fac; --s-ROW: #008a17;
+    --seq: #257de0; --seq-light: #9dc8f7;
+    --pos: #257de0; --neg: #ec4647;
+    --good: #006c10; --bad: #c62828;
+    --notice-bg: #fff6e0; --notice-ink: #6b4a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919;
+      --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --grid: #303030; --axis: #474747;
+      --border: rgba(255,255,255,0.10); --band: rgba(255,255,255,0.07);
+      --s-CHN: #338ced; --s-USA: #e76624; --s-JPN: #00a888;
+      --s-EU27: #d28e05; --s-ASEAN: #e24d8b; --s-ROW: #0aac23;
+      --seq: #338ced; --seq-light: #1757ac;
+      --pos: #338ced; --neg: #eb6263;
+      --good: #53c556; --bad: #f07171;
+      --notice-bg: #2b2412; --notice-ink: #f0d48a;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747;
+    --border: rgba(255,255,255,0.10); --band: rgba(255,255,255,0.07);
+    --s-CHN: #338ced; --s-USA: #e76624; --s-JPN: #00a888;
+    --s-EU27: #d28e05; --s-ASEAN: #e24d8b; --s-ROW: #0aac23;
+    --seq: #338ced; --seq-light: #1757ac;
+    --pos: #338ced; --neg: #eb6263;
+    --good: #53c556; --bad: #f07171;
+    --notice-bg: #2b2412; --notice-ink: #f0d48a;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--page); color: var(--text-primary);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+  header h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--text-secondary); }
+  .meta { font-size: .85rem; margin-top: 6px !important; }
+
+  .filters {
+    display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end;
+    margin: 20px 0 12px; padding: 0;
+  }
+  .filters label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--text-secondary); }
+  select {
+    font: inherit; font-size: .95rem; color: var(--text-primary); background: var(--surface);
+    border: 1px solid var(--axis); border-radius: 8px; padding: 6px 10px; min-width: 150px;
+  }
+  .seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    font: inherit; font-size: .95rem; padding: 6px 14px; border: 0; cursor: pointer;
+    background: var(--surface); color: var(--text-secondary);
+  }
+  .seg button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface); }
+  .seg button + button { border-left: 1px solid var(--axis); }
+  select:focus-visible, .seg button:focus-visible { outline: 2px solid var(--seq); outline-offset: 2px; }
+
+  .notice {
+    background: var(--notice-bg); color: var(--notice-ink); border-radius: 8px;
+    padding: 8px 12px; font-size: .88rem; margin: 0 0 12px;
+  }
+  .notice[hidden] { display: none; }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .kpi, .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  }
+  .kpi { padding: 14px 16px; min-width: 0; }
+  .kpi .label { font-size: .8rem; color: var(--text-secondary); }
+  .kpi .value { font-size: 1.6rem; font-weight: 600; line-height: 1.2; margin: 4px 0 2px; overflow-wrap: anywhere; }
+  .kpi .delta { font-size: .82rem; color: var(--text-secondary); }
+  .delta .up { color: var(--good); font-weight: 600; }
+  .delta .down { color: var(--bad); font-weight: 600; }
+
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .card { padding: 16px; min-width: 0; }
+  .card.full { grid-column: 1 / -1; }
+  .card h2 { font-size: 1rem; margin: 0; }
+  .card .sub { font-size: .82rem; color: var(--text-secondary); margin: 2px 0 10px; }
+  .chart { position: relative; height: 320px; }
+  .chart.tall { height: 380px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--grid); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-secondary); font-weight: 500; }
+  .table-scroll { overflow-x: auto; }
+  .src { font-size: .75rem; color: var(--text-secondary); }
+
+  footer { margin-top: 24px; font-size: .82rem; color: var(--text-secondary); }
+  footer ul { padding-left: 18px; margin: 6px 0; }
+  a { color: var(--seq); }
+  #status { padding: 40px 0; color: var(--text-secondary); }
+
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 480px) {
+    .chart { height: 280px; }
+    .kpi .value { font-size: 1.3rem; }
+    select { min-width: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ASEAN trade flows</h1>
+    <p>Goods trade of the eleven ASEAN economies by partner and HS chapter, from UN Comtrade.</p>
+    <p class="meta" id="meta"></p>
+  </header>
+
+  <div class="filters" role="group" aria-label="Filters">
+    <label>Economy <select id="f-economy"></select></label>
+    <label>Flow
+      <span class="seg" id="f-flow">
+        <button type="button" data-flow="X" aria-pressed="true">Exports</button>
+        <button type="button" data-flow="M" aria-pressed="false">Imports</button>
+      </span>
+    </label>
+    <label>Year <select id="f-year"></select></label>
+  </div>
+
+  <p class="notice" id="gap-note" hidden></p>
+  <div id="status">Loading data…</div>
+
+  <main id="dash" hidden>
+    <section class="kpis" aria-label="Headline figures">
+      <div class="kpi"><div class="label" id="k1-l"></div><div class="value" id="k1-v"></div><div class="delta" id="k1-d"></div></div>
+      <div class="kpi"><div class="label" id="k2-l"></div><div class="value" id="k2-v"></div><div class="delta" id="k2-d"></div></div>
+      <div class="kpi"><div class="label" id="k3-l"></div><div class="value" id="k3-v"></div><div class="delta" id="k3-d"></div></div>
+      <div class="kpi"><div class="label" id="k4-l"></div><div class="value" id="k4-v"></div><div class="delta" id="k4-d"></div></div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2 id="t-shares"></h2>
+        <p class="sub">% of reported trade with the world. Shaded: 2015–2017 baseline (before the US–China tariff escalation).</p>
+        <div class="chart"><canvas id="c-shares" role="img" aria-label="Partner shares over time"></canvas></div>
+      </div>
+      <div class="card">
+        <h2 id="t-total"></h2>
+        <p class="sub">USD billions, as reported by the economy itself. Selected year highlighted.</p>
+        <div class="chart"><canvas id="c-total" role="img" aria-label="Total trade over time"></canvas></div>
+      </div>
+      <div class="card">
+        <h2 id="t-shift"></h2>
+        <p class="sub" id="s-shift"></p>
+        <div class="chart"><canvas id="c-shift" role="img" aria-label="Change in partner share"></canvas></div>
+      </div>
+      <div class="card">
+        <h2 id="t-hs"></h2>
+        <p class="sub">Share of reported trade with the world. Hover a bar for the value and the 2015–2017 share.</p>
+        <div class="chart"><canvas id="c-hs" role="img" aria-label="Top HS chapters"></canvas></div>
+      </div>
+      <div class="card full">
+        <h2 id="t-region"></h2>
+        <p class="sub">Change in share, percentage points: 2015–2017 average vs average of each economy's latest 3 reported years. A rising US export share alongside a rising China import share is often read as relocation or rerouting.</p>
+        <div class="chart tall"><canvas id="c-region" role="img" aria-label="US and China share change by economy"></canvas></div>
+      </div>
+      <div class="card full">
+        <h2 id="t-table"></h2>
+        <p class="sub">Reported = the ASEAN economy's own figure. Mirror = the partner's report of the same trade (imports valued CIF, so mirror figures for exports run a few percent higher).</p>
+        <div class="table-scroll">
+          <table id="tbl">
+            <thead><tr><th>Partner</th><th>Reported (USD m)</th><th>Mirror (USD m)</th><th>Reported ÷ mirror</th><th>Share of world (%)</th><th>Share 2015–17 (%)</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <strong>Notes</strong>
+    <ul>
+      <li>Shares use each economy's own reported data only, because partners' (mirror) reports have no world total. Years known only from mirror data are excluded and flagged above.</li>
+      <li>EU27 uses constant membership in every year; Germany, France and the Netherlands are also shown on their own. Taiwan is Comtrade's "Other Asia, nes". ROW = world minus the tracked partners and other ASEAN members.</li>
+      <li>Cambodia, Lao PDR, Myanmar, Brunei and Timor-Leste report late or patchily; treat their recent years with care.</li>
+    </ul>
+    <p>Source: UN Comtrade, compiled by the MASC-SEA project. <a href="data.json">Download data.json</a>.</p>
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+(() => {
+  "use strict";
+  const MAIN_PARTNERS = ["CHN", "USA", "JPN", "EU27", "ASEAN", "ROW"];
+  const FLOW_WORD = { X: "exports", M: "imports" };
+  const FLOW_PREP = { X: "to", M: "from" };
+  const state = { economy: null, flow: "X", year: null };
+  let D = null;
+  const charts = {};
+
+  // ---------- helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const color = (p) => css("--s-" + p) || css("--text-secondary");
+  const mean = (xs) => { const v = xs.filter((x) => x != null && isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const fmt1 = (x) => (x == null ? "–" : x.toLocaleString("en-US", { maximumFractionDigits: 1, minimumFractionDigits: 1 }));
+  const fmt0 = (x) => (x == null ? "–" : Math.round(x).toLocaleString("en-US"));
+  const fmtUSD = (m) => (m == null ? "–" : Math.abs(m) >= 1000 ? `USD ${fmt1(m / 1000)} bn` : `USD ${fmt0(m)} m`);
+  const fmtPP = (x) => (x == null ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "±") + Math.abs(x).toFixed(1) + " pp");
+  const pname = (p) => D.partners[p] || p;
+  const ename = (e) => D.economies[e] || e;
+  const flowTitle = () => (state.flow === "X" ? "Exports" : "Imports");
+
+  function node(iso = state.economy, flow = state.flow) { return (D.series[iso] || {})[flow] || null; }
+  function worldSeries(iso, flow) { const n = node(iso, flow); return n && n.reported.WLD ? n.reported.WLD : D.years.map(() => null); }
+  function validYearIdx(iso, flow) {
+    const w = worldSeries(iso, flow);
+    return D.years.map((y, i) => i).filter((i) => w[i] != null && w[i] > 0);
+  }
+  function shareSeries(iso, flow, p) {
+    const n = node(iso, flow); if (!n) return D.years.map(() => null);
+    const w = worldSeries(iso, flow), s = n.reported[p] || [];
+    return D.years.map((y, i) => (w[i] > 0 && s[i] != null ? (s[i] / w[i]) * 100 : null));
+  }
+  function baselineIdx() { const [a, b] = D.meta.baseline; return D.years.map((y, i) => i).filter((i) => D.years[i] >= a && D.years[i] <= b); }
+  function latestIdx(iso, flow) { return validYearIdx(iso, flow).slice(-(D.meta.recent_n || 3)); }
+  function shift(iso, flow, p) {
+    const s = shareSeries(iso, flow, p);
+    const base = mean(baselineIdx().map((i) => s[i]));
+    const li = latestIdx(iso, flow);
+    const late = mean(li.map((i) => s[i]));
+    return { base, late, change: base != null && late != null ? late - base : null,
+             span: li.length ? `${D.years[li[0]]}–${D.years[li[li.length - 1]]}` : "" };
+  }
+  function setText(id, t) { $(id).textContent = t; }
+  function setDelta(id, value, suffix, neutral) {
+    const el = $(id); el.textContent = "";
+    if (value == null) { el.textContent = suffix || ""; return; }
+    const s = document.createElement("span");
+    s.className = neutral ? "" : value > 0 ? "up" : value < 0 ? "down" : "";
+    if (neutral) s.style.fontWeight = "600";
+    s.textContent = (value > 0 ? "▲ " : value < 0 ? "▼ " : "") + suffix.split("|")[0];
+    el.append(s, document.createTextNode(" " + (suffix.split("|")[1] || "")));
+  }
+
+  // ---------- Chart.js plugins ----------
+  const bandPlugin = {
+    id: "band",
+    beforeDatasetsDraw(chart, args, opts) {
+      if (!opts || opts.from == null) return;
+      const x = chart.scales.x, area = chart.chartArea, ctx = chart.ctx;
+      const step = x.getPixelForValue(1) - x.getPixelForValue(0);
+      const i0 = chart.data.labels.indexOf(opts.from), i1 = chart.data.labels.indexOf(opts.to);
+      ctx.save();
+      if (i0 >= 0 && i1 >= 0) {
+        ctx.fillStyle = css("--band");
+        const l = x.getPixelForValue(i0) - step / 2, r = x.getPixelForValue(i1) + step / 2;
+        ctx.fillRect(l, area.top, r - l, area.bottom - area.top);
+      }
+      const im = chart.data.labels.indexOf(opts.mark);
+      if (im >= 0) {
+        ctx.strokeStyle = css("--axis"); ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+        const px = x.getPixelForValue(im);
+        ctx.beginPath(); ctx.moveTo(px, area.top); ctx.lineTo(px, area.bottom); ctx.stroke();
+      }
+      ctx.restore();
+    },
+  };
+  const crosshairPlugin = {
+    id: "crosshair",
+    afterDatasetsDraw(chart) {
+      if (chart.config.type !== "line") return;
+      const act = chart.tooltip && chart.tooltip.getActiveElements();
+      if (!act || !act.length) return;
+      const x = act[0].element.x, a = chart.chartArea, ctx = chart.ctx;
+      ctx.save(); ctx.strokeStyle = css("--text-secondary"); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, a.top); ctx.lineTo(x, a.bottom); ctx.stroke(); ctx.restore();
+    },
+  };
+  Chart.register(bandPlugin, crosshairPlugin);
+
+  function applyTheme() {
+    Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = css("--text-secondary");
+    Chart.defaults.borderColor = css("--grid");
+    Chart.defaults.maintainAspectRatio = false;
+    Chart.defaults.animation = { duration: 250 };
+    const tt = Chart.defaults.plugins.tooltip;
+    tt.backgroundColor = css("--surface");
+    tt.titleColor = css("--text-secondary");
+    tt.bodyColor = css("--text-primary");
+    tt.borderColor = css("--border");
+    tt.borderWidth = 1; tt.padding = 10; tt.cornerRadius = 8;
+    tt.bodyFont = { weight: "600" }; tt.titleFont = { weight: "400" };
+    tt.boxPadding = 4; tt.usePointStyle = true;
+    const lg = Chart.defaults.plugins.legend;
+    lg.labels.usePointStyle = true; lg.labels.boxWidth = 16; lg.labels.boxHeight = 8;
+    lg.labels.color = css("--text-secondary");
+  }
+
+  function upsert(key, canvasId, config) {
+    if (charts[key]) charts[key].destroy();
+    charts[key] = new Chart($(canvasId), config);
+  }
+  const axisX = (extra = {}) => Object.assign({ grid: { display: false }, border: { color: css("--axis") } }, extra);
+  const axisY = (extra = {}) => Object.assign({ grid: { color: css("--grid") }, border: { display: false } }, extra);
+
+  // ---------- render ----------
+  function render() {
+    const iso = state.economy, flow = state.flow, yi = D.years.indexOf(state.year);
+    const n = node();
+    const fw = FLOW_WORD[flow], prep = FLOW_PREP[flow];
+
+    // gap notice
+    const gaps = (D.gaps[iso] || []);
+    const note = $("gap-note");
+    if (gaps.length) {
+      note.hidden = false;
+      note.textContent = `${ename(iso)}: ${gaps.join(", ")} known only from partners' reports. These years are excluded from shares and totals.`;
+    } else note.hidden = true;
+
+    // KPIs
+    const w = worldSeries(iso, flow);
+    const vi = validYearIdx(iso, flow);
+    const prevI = vi.filter((i) => i < yi).pop();
+    const tot = yi >= 0 ? w[yi] : null;
+    setText("k1-l", `Total ${fw}, ${state.year}`);
+    setText("k1-v", fmtUSD(tot));
+    if (prevI != null && w[prevI] > 0 && tot != null) {
+      const g = (tot / w[prevI] - 1) * 100;
+      setDelta("k1-d", g, `${Math.abs(g).toFixed(1)}%|vs ${D.years[prevI]}`);
+    } else setDelta("k1-d", null, "No earlier reported year");
+
+    [["k2", "CHN"], ["k3", "USA"]].forEach(([k, p]) => {
+      const s = shareSeries(iso, flow, p)[yi];
+      const base = mean(baselineIdx().map((i) => shareSeries(iso, flow, p)[i]));
+      setText(k + "-l", `Share of ${fw} ${prep} ${pname(p)}, ${state.year}`);
+      setText(k + "-v", s == null ? "–" : fmt1(s) + "%");
+      if (s != null && base != null) setDelta(k + "-d", s - base, `${fmtPP(s - base).replace(/^[+−±]/, "")}|vs 2015–17 avg`, true);
+      else setDelta(k + "-d", null, "No baseline");
+    });
+
+    const hs = n ? n.hs2 : {};
+    const hsRows = Object.keys(hs).map((h) => ({ h, v: hs[h][yi] })).filter((r) => r.v != null);
+    const hsTot = hsRows.reduce((a, r) => a + r.v, 0);
+    const top = hsRows.sort((a, b) => b.v - a.v)[0];
+    setText("k4-l", `Largest HS chapter, ${state.year}`);
+    setText("k4-v", top && hsTot > 0 ? `HS ${top.h} · ${fmt1((top.v / hsTot) * 100)}%` : "–");
+    setText("k4-d", top ? (D.chapters[top.h] || "").slice(0, 70) : "");
+
+    // 1. Partner shares line
+    setText("t-shares", `${flowTitle()} ${prep} main partners, share (%)`);
+    const labels = D.years.map(String);
+    upsert("shares", "c-shares", {
+      type: "line",
+      data: {
+        labels,
+        datasets: MAIN_PARTNERS.filter((p) => D.partners[p]).map((p) => ({
+          label: pname(p), data: shareSeries(iso, flow, p), borderColor: color(p), backgroundColor: color(p),
+          borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, pointHoverBorderWidth: 2,
+          pointHoverBorderColor: css("--surface"), spanGaps: false, tension: 0, pointStyle: "line",
+        })),
+      },
+      options: {
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: axisX({ ticks: { maxRotation: 0, autoSkipPadding: 12 } }),
+          y: axisY({ beginAtZero: true, ticks: { callback: (v) => v + "%" } }),
+        },
+        plugins: {
+          band: { from: String(D.meta.baseline[0]), to: String(D.meta.baseline[1]), mark: String(state.year) },
+          legend: { position: "bottom" },
+          tooltip: {
+            itemSort: (a, b) => (b.parsed.y ?? -1) - (a.parsed.y ?? -1),
+            callbacks: { label: (c) => ` ${c.parsed.y == null ? "–" : fmt1(c.parsed.y) + "%"}  ${c.dataset.label}` },
+          },
+        },
+      },
+    });
+
+    // 2. Totals bars
+    setText("t-total", `Total ${fw}, ${ename(iso)}`);
+    upsert("total", "c-total", {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [{
+          label: `Total ${fw}`, data: w.map((v) => (v == null || v <= 0 ? null : v / 1000)),
+          backgroundColor: D.years.map((y) => (y === state.year ? css("--seq") : css("--seq-light"))),
+          borderRadius: 4, borderSkipped: "start", categoryPercentage: 0.85, barPercentage: 0.9,
+        }],
+      },
+      options: {
+        scales: {
+          x: axisX({ ticks: { maxRotation: 0, autoSkipPadding: 12 } }),
+          y: axisY({ beginAtZero: true, ticks: { callback: (v) => v.toLocaleString("en-US") } }),
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: (c) => ` USD ${fmt1(c.parsed.y)} bn` } },
+        },
+        onClick: (e, els) => { if (els.length && vi.includes(els[0].index)) { state.year = D.years[els[0].index]; $("f-year").value = state.year; render(); } },
+      },
+    });
+
+    // 3. Share shift by partner (diverging)
+    const sh = Object.keys(D.partners).filter((p) => p !== "WLD")
+      .map((p) => ({ p, ...shift(iso, flow, p) })).filter((r) => r.change != null)
+      .sort((a, b) => b.change - a.change);
+    const span = sh.length ? sh[0].span : "";
+    setText("t-shift", `Change in partner share of ${fw}`);
+    setText("s-shift", `Percentage points: 2015–2017 average vs ${span || "latest years"} average. Blue = partner gained share, red = lost share.`);
+    upsert("shift", "c-shift", {
+      type: "bar",
+      data: {
+        labels: sh.map((r) => pname(r.p)),
+        datasets: [{
+          label: "Change (pp)", data: sh.map((r) => r.change),
+          backgroundColor: sh.map((r) => (r.change >= 0 ? css("--pos") : css("--neg"))),
+          borderRadius: 4, borderSkipped: "start", categoryPercentage: 0.85, barPercentage: 0.9,
+        }],
+      },
+      options: {
+        indexAxis: "y",
+        scales: {
+          x: axisY({ ticks: { callback: (v) => (v > 0 ? "+" : "") + v } }),
+          y: axisX({ ticks: { color: css("--text-primary") } }),
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: {
+            label: (c) => { const r = sh[c.dataIndex]; return ` ${fmtPP(r.change)}  (${fmt1(r.base)}% → ${fmt1(r.late)}%)`; },
+          } },
+        },
+      },
+    });
+
+    // 4. Top HS chapters
+    const bi = baselineIdx();
+    const baseTot = mean(bi.map((i) => Object.values(hs).reduce((a, s) => a + (s[i] || 0), 0)));
+    const hsTop = Object.keys(hs).map((h) => ({ h, v: hs[h][yi] })).filter((r) => r.v != null && r.v > 0)
+      .sort((a, b) => b.v - a.v).slice(0, 10)
+      .map((r) => {
+        const baseShares = bi.map((i) => {
+          const t = Object.values(hs).reduce((a, s) => a + (s[i] || 0), 0);
+          return t > 0 ? ((hs[r.h][i] || 0) / t) * 100 : null;
+        });
+        return { ...r, share: hsTot > 0 ? (r.v / hsTot) * 100 : null, base: baseTot ? mean(baseShares) : null };
+      });
+    setText("t-hs", `Top 10 HS chapters of ${fw}, ${state.year}`);
+    const short = (h) => { const d = D.chapters[h] || ""; return `${h} ${d.length > 28 ? d.slice(0, 27) + "…" : d}`; };
+    upsert("hs", "c-hs", {
+      type: "bar",
+      data: {
+        labels: hsTop.map((r) => short(r.h)),
+        datasets: [{
+          label: "Share (%)", data: hsTop.map((r) => r.share), backgroundColor: css("--seq"),
+          borderRadius: 4, borderSkipped: "start", categoryPercentage: 0.85, barPercentage: 0.9,
+        }],
+      },
+      options: {
+        indexAxis: "y",
+        scales: {
+          x: axisY({ beginAtZero: true, ticks: { callback: (v) => v + "%" } }),
+          y: axisX({ ticks: { color: css("--text-primary") } }),
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: {
+            title: (c) => { const r = hsTop[c[0].dataIndex]; return `HS ${r.h} ${D.chapters[r.h] || ""}`.slice(0, 90); },
+            label: (c) => { const r = hsTop[c.dataIndex]; return ` ${fmt1(r.share)}%  (${fmtUSD(r.v)})`; },
+            afterLabel: (c) => { const r = hsTop[c.dataIndex]; return r.base == null ? "" : ` 2015–17 share: ${fmt1(r.base)}%`; },
+          } },
+        },
+      },
+    });
+
+    // 5. Region: US and China change across economies
+    const econs = Object.keys(D.economies);
+    const reg = econs.map((e) => ({ e, chn: shift(e, flow, "CHN"), usa: shift(e, flow, "USA") }))
+      .filter((r) => r.chn.change != null || r.usa.change != null);
+    setText("t-region", `Change in ${fw} share ${prep} China and the United States, by economy`);
+    upsert("region", "c-region", {
+      type: "bar",
+      data: {
+        labels: reg.map((r) => ename(r.e)),
+        datasets: [["CHN", "chn"], ["USA", "usa"]].map(([p, k]) => ({
+          label: pname(p), data: reg.map((r) => r[k].change), backgroundColor: color(p),
+          borderRadius: 4, borderSkipped: "start", categoryPercentage: 0.8, barPercentage: 0.9,
+          pointStyle: "rect",
+        })),
+      },
+      options: {
+        indexAxis: "y",
+        interaction: { mode: "index", axis: "y", intersect: false },
+        scales: {
+          x: axisY({ ticks: { callback: (v) => (v > 0 ? "+" : "") + v + " pp" } }),
+          y: axisX({ ticks: { color: css("--text-primary") } }),
+        },
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: { callbacks: {
+            label: (c) => { const r = reg[c.dataIndex][c.datasetIndex === 0 ? "chn" : "usa"];
+              return ` ${fmtPP(r.change)}  ${c.dataset.label} (${fmt1(r.base)}% → ${fmt1(r.late)}%, ${r.span})`; },
+          } },
+        },
+      },
+    });
+
+    // 6. Table
+    setText("t-table", `${flowTitle()} by partner, ${ename(iso)}, ${state.year}`);
+    const tb = $("tbl").querySelector("tbody"); tb.textContent = "";
+    Object.keys(D.partners).forEach((p) => {
+      const rep = n && n.reported[p] ? n.reported[p][yi] : null;
+      const mir = n && n.mirror[p] ? n.mirror[p][yi] : null;
+      if (rep == null && mir == null) return;
+      const s = shareSeries(iso, flow, p)[yi];
+      const b = mean(baselineIdx().map((i) => shareSeries(iso, flow, p)[i]));
+      const tr = document.createElement("tr");
+      [pname(p), fmt0(rep), fmt0(mir), rep != null && mir > 0 ? (rep / mir).toFixed(2) : "–",
+        p === "WLD" ? "100.0" : fmt1(s), p === "WLD" ? "100.0" : fmt1(b)]
+        .forEach((t, j) => { const td = document.createElement(j ? "td" : "th"); if (!j) td.scope = "row"; td.textContent = t; tr.append(td); });
+      if (p === "WLD") tr.style.fontWeight = "600";
+      tb.append(tr);
+    });
+  }
+
+  // ---------- filters ----------
+  function fillYears() {
+    const vi = validYearIdx(state.economy, state.flow);
+    const sel = $("f-year"); sel.textContent = "";
+    vi.slice().reverse().forEach((i) => { const o = document.createElement("option"); o.value = D.years[i]; o.textContent = D.years[i]; sel.append(o); });
+    const ys = vi.map((i) => D.years[i]);
+    if (!ys.includes(state.year)) state.year = ys.length ? ys[ys.length - 1] : D.years[D.years.length - 1];
+    sel.value = state.year;
+  }
+  function initFilters() {
+    const sel = $("f-economy");
+    Object.entries(D.economies).sort((a, b) => a[1].localeCompare(b[1])).forEach(([k, v]) => {
+      const o = document.createElement("option"); o.value = k; o.textContent = v; sel.append(o);
+    });
+    const hash = new URLSearchParams(location.hash.slice(1));
+    state.economy = D.economies[hash.get("e")] ? hash.get("e") : (D.economies.MYS ? "MYS" : Object.keys(D.economies)[0]);
+    state.flow = hash.get("f") === "M" ? "M" : "X";
+    state.year = Number(hash.get("y")) || null;
+    sel.value = state.economy;
+    syncFlow(); fillYears();
+
+    sel.addEventListener("change", () => { state.economy = sel.value; fillYears(); update(); });
+    $("f-flow").addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      state.flow = b.dataset.flow; syncFlow(); fillYears(); update();
+    });
+    $("f-year").addEventListener("change", (e) => { state.year = Number(e.target.value); update(); });
+  }
+  function syncFlow() { document.querySelectorAll("#f-flow button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.flow === state.flow))); }
+  function update() {
+    history.replaceState(null, "", `#e=${state.economy}&f=${state.flow}&y=${state.year}`);
+    render();
+  }
+
+  // ---------- boot ----------
+  fetch("data.json", { cache: "no-cache" })
+    .then((r) => { if (!r.ok) throw new Error(r.status + " " + r.statusText); return r.json(); })
+    .then((data) => {
+      D = data;
+      const g = D.meta.generated ? new Date(D.meta.generated.replace("Z", ":00Z")) : null;
+      $("meta").textContent = `Data ${D.years[0]}–${D.years[D.years.length - 1]} · last refreshed ${g && !isNaN(g) ? g.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "–"} · ${D.meta.source}`;
+      applyTheme(); initFilters();
+      $("status").hidden = true; $("dash").hidden = false;
+      update();
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      (mq.addEventListener ? mq.addEventListener.bind(mq, "change") : mq.addListener.bind(mq))(() => { applyTheme(); render(); });
+    })
+    .catch((err) => { $("status").textContent = "Could not load data.json (" + err.message + "). If you opened this file directly from disk, serve it over HTTP instead (see README)."; });
+})();
+</script>
+</body>
+</html>

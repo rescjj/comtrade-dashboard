@@ -1,0 +1,158 @@
+name: update-dashboard
+
+# Rebuilds data.json from the Comtrade panel in the data repository, commits it,
+# and redeploys the GitHub Pages site (index.html + data.json).
+
+on:
+  schedule:
+    - cron: "0 6 4 * *"      # 06:00 UTC (14:00 SGT) on the 4th, the day after the Comtrade refresh
+  workflow_dispatch:          # manual "Run workflow" button
+  repository_dispatch:
+    types: [trade-data-updated]   # optional: the data repo can trigger this straight after it updates
+
+permissions:
+  contents: write   # commit the new data.json
+  pages: write      # deploy to GitHub Pages
+  id-token: write   # required by actions/deploy-pages
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  # Repository that holds data/processed/trade_flows_hs2.csv.gz.
+  # Override with a repository variable named SOURCE_REPO (Settings → Secrets and variables → Actions → Variables).
+  SOURCE_REPO: ${{ vars.SOURCE_REPO || 'rescjj/masc-trial' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Check out dashboard repo
+        uses: actions/checkout@v4
+
+      - name: Check out data repo (processed files only)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SOURCE_REPO }}
+          # A fine-grained token with read access to the data repo; needed if it is private.
+          token: ${{ secrets.SOURCE_REPO_TOKEN || github.token }}
+          path: source
+          sparse-checkout: data/processed
+          sparse-checkout-cone-mode: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pandas
+        run: pip install pandas
+
+      - name: Build data.json
+        env:
+          SRC_DIR: source/data/processed
+          OUT_FILE: data.json
+        run: |
+          python - <<'PY'
+          # --- build_data_json: start ---
+          """Summarise trade_flows_hs2.csv.gz into the compact data.json read by index.html.
+
+          Values are USD millions (3 decimals = nearest USD thousand), as arrays aligned to "years".
+          reported: each ASEAN economy's own report, by partner (incl. WLD = world total)
+          mirror:   the partner's report of the same trade (no world total exists for mirror data)
+          hs2:      reported trade with the world by HS chapter
+          """
+          import json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          import pandas as pd
+
+          src = Path(os.environ.get("SRC_DIR", "source/data/processed"))
+          out = Path(os.environ.get("OUT_FILE", "data.json"))
+
+          NAMES = {"BRN": "Brunei", "KHM": "Cambodia", "IDN": "Indonesia", "LAO": "Lao PDR",
+                   "MYS": "Malaysia", "MMR": "Myanmar", "PHL": "Philippines", "SGP": "Singapore",
+                   "THA": "Thailand", "VNM": "Viet Nam", "TLS": "Timor-Leste"}
+          PARTNERS = {"CHN": "China", "USA": "United States", "JPN": "Japan", "EU27": "EU27",
+                      "ASEAN": "Intra-ASEAN", "KOR": "Korea", "TWN": "Taiwan", "IND": "India",
+                      "AUS": "Australia", "GBR": "United Kingdom", "DEU": "Germany", "FRA": "France",
+                      "NLD": "Netherlands", "ROW": "Rest of world", "WLD": "World"}
+
+          df = pd.read_csv(src / "trade_flows_hs2.csv.gz", dtype={"hs2": str})
+          df["hs2"] = df["hs2"].str.zfill(2)
+          years = list(range(int(df.year.min()), int(df.year.max()) + 1))
+
+          chap_file = src / "hs2_chapters.csv"
+          chapters = {}
+          if chap_file.exists():
+              c = pd.read_csv(chap_file, dtype={"hs2": str})
+              chapters = dict(zip(c.hs2.str.zfill(2), c.description))
+
+          def arr(s):
+              s = s.reindex(years)
+              return [None if pd.isna(v) else round(float(v) / 1e6, 3) for v in s]
+
+          series = {}
+          for (iso, flow), g in df.groupby(["asean", "flow"]):
+              node = {"reported": {}, "mirror": {}, "hs2": {}}
+              for col, key in [("value_reported", "reported"), ("value_mirror", "mirror")]:
+                  sub = g.dropna(subset=[col])
+                  for p, gp in sub.groupby("partner"):
+                      node[key][p] = arr(gp.groupby("year")[col].sum())
+              w = g[(g.partner == "WLD")].dropna(subset=["value_reported"])
+              for h, gh in w.groupby("hs2"):
+                  node["hs2"][h] = arr(gh.groupby("year")["value_reported"].sum())
+              series.setdefault(iso, {})[flow] = node
+
+          has_rep = df.groupby(["asean", "year"])["value_reported"].apply(lambda s: s.notna().any())
+          gaps = {iso: sorted(int(y) for y in s[~s].index.get_level_values("year"))
+                  for iso, s in has_rep.groupby(level="asean")}
+
+          data = {
+              "meta": {
+                  "title": "ASEAN trade flows by partner and HS chapter",
+                  "source": "UN Comtrade via the MASC-SEA trade-flows pipeline",
+                  "units": "USD millions",
+                  "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
+                  "baseline": [2015, 2017],
+                  "recent_n": 3,
+              },
+              "years": years,
+              "economies": {k: v for k, v in NAMES.items() if k in series},
+              "partners": {k: v for k, v in PARTNERS.items() if k in set(df.partner)},
+              "chapters": chapters,
+              "gaps": gaps,
+              "series": series,
+          }
+          out.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+          print(f"Wrote {out} ({out.stat().st_size / 1e6:.2f} MB), years {years[0]}-{years[-1]}")
+          # --- build_data_json: end ---
+          PY
+
+      - name: Commit data.json if it changed
+        run: |
+          git config user.name "masc-sea-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git diff --cached --quiet || git commit -m "Dashboard data update $(date -u +%F)"
+          git push
+
+      - name: Collect site files
+        run: |
+          mkdir -p _site
+          cp index.html data.json _site/
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4
