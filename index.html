@@ -307,7 +307,7 @@
     Chart.defaults.color = css("--text-secondary");
     Chart.defaults.borderColor = css("--grid");
     Chart.defaults.maintainAspectRatio = false;
-    Chart.defaults.animation = { duration: 250 };
+    Chart.defaults.animation.duration = 250;
     const tt = Chart.defaults.plugins.tooltip;
     tt.backgroundColor = css("--surface");
     tt.titleColor = css("--text-secondary");
@@ -422,7 +422,7 @@
           legend: { display: false },
           tooltip: { callbacks: { label: (c) => ` USD ${fmt1(c.parsed.y)} bn` } },
         },
-        onClick: (e, els) => { if (els.length && vi.includes(els[0].index)) { state.year = D.years[els[0].index]; $("f-year").value = state.year; render(); } },
+        onClick: (e, els) => { if (els.length && vi.includes(els[0].index)) { state.year = D.years[els[0].index]; $("f-year").value = state.year; setTimeout(render, 0); } },
       },
     });
 
