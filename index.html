@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASEAN Trade Flows</title>
+<title>Trade Flows to Southeast Asia</title>
 <meta name="description" content="MASC-SEA dashboard: ASEAN goods trade by partner and HS chapter, from UN Comtrade. Refreshed automatically.">
 <style>
   :root {
@@ -132,7 +132,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>ASEAN trade flows</h1>
+    <h1>Trade Flows to Southeast Asia</h1>
     <p>Goods trade of the eleven ASEAN economies by partner and HS chapter, from UN Comtrade.</p>
     <p class="meta" id="meta"></p>
   </header>
@@ -167,7 +167,7 @@
       </div>
       <div class="card">
         <h2 id="t-total"></h2>
-        <p class="sub">USD billions, as reported by the economy itself. Selected year highlighted.</p>
+        <p class="sub">Current USD billions (nominal, not adjusted for inflation), as reported by the economy itself. Selected year highlighted.</p>
         <div class="chart"><canvas id="c-total" role="img" aria-label="Total trade over time"></canvas></div>
       </div>
       <div class="card">
@@ -190,7 +190,7 @@
         <p class="sub">Reported = the ASEAN economy's own figure. Mirror = the partner's report of the same trade (imports valued CIF, so mirror figures for exports run a few percent higher).</p>
         <div class="table-scroll">
           <table id="tbl">
-            <thead><tr><th>Partner</th><th>Reported (USD m)</th><th>Mirror (USD m)</th><th>Reported ÷ mirror</th><th>Share of world (%)</th><th>Share 2015–17 (%)</th></tr></thead>
+            <thead><tr><th>Partner</th><th>Reported, USD (Millions, Nominal)</th><th>Mirror, USD (Millions, Nominal)</th><th>Reported ÷ mirror</th><th>Share of world (%)</th><th>Share 2015–17 (%)</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -201,6 +201,7 @@
   <footer>
     <strong>Notes</strong>
     <ul>
+      <li>All values are in current (nominal) US dollars, as published by UN Comtrade, and are not adjusted for inflation or price changes. Growth in totals therefore mixes volume and price effects. Shares compare values within the same year, so general inflation largely cancels out, though shifts in relative prices (for example oil and other commodities) can still move them.</li>
       <li>Shares use each economy's own reported data only, because partners' (mirror) reports have no world total. Years known only from mirror data are excluded and flagged above.</li>
       <li>EU27 uses constant membership in every year; Germany, France and the Netherlands are also shown on their own. Rest of World = World minus tracked partners and other ASEAN members.</li>
       <li>Cambodia, Lao PDR, Myanmar, Brunei and Timor-Leste report late or patchily; treat their recent years with care.</li>
@@ -347,7 +348,7 @@
     const vi = validYearIdx(iso, flow);
     const prevI = vi.filter((i) => i < yi).pop();
     const tot = yi >= 0 ? w[yi] : null;
-    setText("k1-l", `Total ${fw}, ${state.year}`);
+    setText("k1-l", `Total ${fw}, ${state.year} (current USD)`);
     setText("k1-v", fmtUSD(tot));
     if (prevI != null && w[prevI] > 0 && tot != null) {
       const g = (tot / w[prevI] - 1) * 100;
