@@ -202,7 +202,7 @@
     <strong>Notes</strong>
     <ul>
       <li>Shares use each economy's own reported data only, because partners' (mirror) reports have no world total. Years known only from mirror data are excluded and flagged above.</li>
-      <li>EU27 uses constant membership in every year; Germany, France and the Netherlands are also shown on their own. Taiwan is Comtrade's "Other Asia, nes". ROW = world minus the tracked partners and other ASEAN members.</li>
+      <li>EU27 uses constant membership in every year; Germany, France and the Netherlands are also shown on their own. Rest of World = World minus tracked partners and other ASEAN members.</li>
       <li>Cambodia, Lao PDR, Myanmar, Brunei and Timor-Leste report late or patchily; treat their recent years with care.</li>
     </ul>
     <p>Source: UN Comtrade</p>
@@ -588,7 +588,7 @@
     .then((data) => {
       D = data;
       const g = D.meta.generated ? new Date(D.meta.generated.replace("Z", ":00Z")) : null;
-      $("meta").textContent = `Data ${D.years[0]}–${D.years[D.years.length - 1]} · last refreshed ${g && !isNaN(g) ? g.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "–"} · ${D.meta.source}`;
+      $("meta").textContent = `Data ${D.years[0]}–${D.years[D.years.length - 1]} · last refreshed ${g && !isNaN(g) ? g.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "–"}`;
       applyTheme(); initFilters();
       $("status").hidden = true; $("dash").hidden = false;
       update();
