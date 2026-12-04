@@ -25,16 +25,6 @@ The filters at the top are economy, exports or imports, and year. The year list 
 
 The calculations follow `scripts/examine_trade.py` in the data repo. Shares use only each economy's own reported data. The baseline is 2015–2017. "Latest" is the average of the last 3 reported years. Economy-years known only from partners' (mirror) reports are flagged and left out of shares and totals.
 
-## One-time setup
-
-1. **Create the repository.** Make a new GitHub repository, for example `masc-sea-dashboard`, and upload this folder's contents. Include the `.github/workflows` folder. On a free GitHub plan, Pages only publishes from a **public** repository. Making the repository public publishes the summarised Comtrade figures in `data.json`, so first confirm that Comtrade's terms allow this. The other option is a paid plan (Pro, Team or Enterprise), which can publish Pages from a private repository.
-2. **Turn on Pages.** Go to Settings → Pages → Build and deployment → Source and choose **GitHub Actions**.
-3. **Give the workflow access to the data.** The workflow reads `data/processed/` from `rescjj/masc-trial`.
-   - If `masc-trial` is **public**, there is nothing to do.
-   - If it is **private**, create a fine-grained personal access token at github.com → Settings → Developer settings → Fine-grained tokens. Limit it to the `masc-trial` repository with **Contents: Read-only** permission. Then add it to the dashboard repo as an Actions secret named `SOURCE_REPO_TOKEN`. Tokens expire, so set a reminder to renew it.
-   - If the data repo moves, add a repository **variable** named `SOURCE_REPO`, for example `my-org/masc-sea-trade`.
-4. **First run.** Go to Actions → **update-dashboard** → Run workflow. When it finishes, the site's address appears in the run summary and under Settings → Pages, usually `https://<user>.github.io/<repo>/`.
-
 ## How the automation works
 
 `update-dashboard.yml` runs:
