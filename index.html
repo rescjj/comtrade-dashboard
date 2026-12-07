@@ -181,13 +181,8 @@
         <div class="chart"><canvas id="c-hs" role="img" aria-label="Top HS chapters"></canvas></div>
       </div>
       <div class="card full">
-        <h2 id="t-region"></h2>
-        <p class="sub">Change in share, percentage points: 2015–2017 average vs average of each economy's latest 3 reported years. A rising US export share alongside a rising China import share is often read as relocation or rerouting.</p>
-        <div class="chart tall"><canvas id="c-region" role="img" aria-label="US and China share change by economy"></canvas></div>
-      </div>
-      <div class="card full">
         <h2 id="t-table"></h2>
-        <p class="sub">Reported = the ASEAN economy's own figure. Mirror = the partner's report of the same trade (imports valued CIF, so mirror figures for exports run a few percent higher).</p>
+        <p class="sub">Reported = the ASEAN economy's own figure. Mirror = the partner's report of the same trade (imports valued CIF (Cost, Insurance, and Freight), so mirror figures for exports may run a few percent higher).</p>
         <div class="table-scroll">
           <table id="tbl">
             <thead><tr><th>Partner</th><th>Reported, USD (Millions, Nominal)</th><th>Mirror, USD (Millions, Nominal)</th><th>Share of world (%)</th></tr></thead>
@@ -501,39 +496,7 @@
       },
     });
 
-    // 5. Region: US and China change across economies
-    const econs = Object.keys(D.economies);
-    const reg = econs.map((e) => ({ e, chn: shift(e, flow, "CHN"), usa: shift(e, flow, "USA") }))
-      .filter((r) => r.chn.change != null || r.usa.change != null);
-    setText("t-region", `Change in ${fw} share ${prep} China and the United States, by economy`);
-    upsert("region", "c-region", {
-      type: "bar",
-      data: {
-        labels: reg.map((r) => ename(r.e)),
-        datasets: [["CHN", "chn"], ["USA", "usa"]].map(([p, k]) => ({
-          label: pname(p), data: reg.map((r) => r[k].change), backgroundColor: color(p),
-          borderRadius: 4, borderSkipped: "start", categoryPercentage: 0.8, barPercentage: 0.9,
-          pointStyle: "rect",
-        })),
-      },
-      options: {
-        indexAxis: "y",
-        interaction: { mode: "index", axis: "y", intersect: false },
-        scales: {
-          x: axisY({ ticks: { callback: (v) => (v > 0 ? "+" : "") + v + " pp" } }),
-          y: axisX({ ticks: { color: css("--text-primary") } }),
-        },
-        plugins: {
-          legend: { position: "bottom" },
-          tooltip: { callbacks: {
-            label: (c) => { const r = reg[c.dataIndex][c.datasetIndex === 0 ? "chn" : "usa"];
-              return ` ${fmtPP(r.change)}  ${c.dataset.label} (${fmt1(r.base)}% → ${fmt1(r.late)}%, ${r.span})`; },
-          } },
-        },
-      },
-    });
-
-    // 6. Table
+    // 5. Table
     setText("t-table", `${flowTitle()} by partner, ${ename(iso)}, ${state.year}`);
     const tb = $("tbl").querySelector("tbody"); tb.textContent = "";
     Object.keys(D.partners).forEach((p) => {
