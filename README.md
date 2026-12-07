@@ -2,8 +2,6 @@
 
 This is a GitHub Pages dashboard of goods trade for the eleven ASEAN economies, by partner and HS chapter. The figures come from UN Comtrade through the MASC-SEA trade-flows pipeline, which lives in the data repository `masc-trial`. The dashboard refreshes itself each month, shortly after that pipeline updates.
 
-**Live site:** https://rescjj.github.io/comtrade-dashboard/
-
 ## Files
 
 | File | Role |
