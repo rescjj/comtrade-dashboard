@@ -1,6 +1,8 @@
-# MASC-SEA · ASEAN trade flows dashboard
+# Trade Flows to Southeast Asia
 
 This is a GitHub Pages dashboard of goods trade for the eleven ASEAN economies, by partner and HS chapter. The figures come from UN Comtrade through the MASC-SEA trade-flows pipeline, which lives in the data repository `masc-trial`. The dashboard refreshes itself each month, shortly after that pipeline updates.
+
+**Live site:** https://rescjj.github.io/comtrade-dashboard/
 
 ## Files
 
@@ -17,11 +19,12 @@ The filters at the top are economy, exports or imports, and year. The year list 
 
 - **Headline figures:** total trade in the selected year and its change on the previous reported year. Also China's and the US's share, compared with the 2015–2017 baseline, and the largest HS chapter.
 - **Partner shares over time:** China, US, Japan, EU27, intra-ASEAN and rest of world, with the baseline shaded.
-- **Total trade:** in USD bn, by year. Click a bar to select that year.
+- **Total trade:** in current (nominal) USD bn, by year. Click a bar to select that year.
 - **Change in partner share:** for every partner, the baseline average vs the average of the latest 3 reported years.
 - **Top 10 HS chapters:** for the selected year. Hovering a bar shows the 2015–2017 share.
-- **US and China share change across all 11 economies:** the cross-country view of the relocation or rerouting signal.
-- **Partner table:** reported vs mirror values for the selected year, so you can see how well the two sources agree.
+- **Partner table:** for the selected year, each partner's reported value, mirror value (both in nominal USD millions) and share of world trade.
+
+All values are in current (nominal) US dollars as published by UN Comtrade. They are not adjusted for inflation or price changes, so growth in totals mixes volume and price effects.
 
 The calculations follow `scripts/examine_trade.py` in the data repo. Shares use only each economy's own reported data. The baseline is 2015–2017. "Latest" is the average of the last 3 reported years. Economy-years known only from partners' (mirror) reports are flagged and left out of shares and totals.
 
@@ -48,7 +51,7 @@ On each run it:
           curl -sS -X POST \
             -H "Authorization: Bearer ${{ secrets.DASHBOARD_TOKEN }}" \
             -H "Accept: application/vnd.github+json" \
-            https://api.github.com/repos/<user>/<dashboard-repo>/dispatches \
+            https://api.github.com/repos/rescjj/comtrade-dashboard/dispatches \
             -d '{"event_type":"trade-data-updated"}'
 ```
 
