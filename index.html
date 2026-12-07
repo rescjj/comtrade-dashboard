@@ -190,7 +190,7 @@
         <p class="sub">Reported = the ASEAN economy's own figure. Mirror = the partner's report of the same trade (imports valued CIF, so mirror figures for exports run a few percent higher).</p>
         <div class="table-scroll">
           <table id="tbl">
-            <thead><tr><th>Partner</th><th>Reported, USD (Millions, Nominal)</th><th>Mirror, USD (Millions, Nominal)</th><th>Reported ÷ mirror</th><th>Share of world (%)</th><th>Share 2015–17 (%)</th></tr></thead>
+            <thead><tr><th>Partner</th><th>Reported, USD (Millions, Nominal)</th><th>Mirror, USD (Millions, Nominal)</th><th>Share of world (%)</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -203,7 +203,9 @@
     <ul>
       <li>All values are in current (nominal) US dollars, as published by UN Comtrade, and are not adjusted for inflation or price changes. Growth in totals therefore mixes volume and price effects. Shares compare values within the same year, so general inflation largely cancels out, though shifts in relative prices (for example oil and other commodities) can still move them.</li>
       <li>Shares use each economy's own reported data only, because partners' (mirror) reports have no world total. Years known only from mirror data are excluded and flagged above.</li>
+      <li>The 2015–2017 baseline covers the last three full years before the US–China tariff escalation, which began with US tariffs on Chinese goods in July 2018 (trade in 2018 was already affected as shipments were brought forward ahead of the tariffs). Averaging three years smooths out one-off swings from commodity prices, exchange rates and large individual shipments.</li>
       <li>EU27 uses constant membership in every year; Germany, France and the Netherlands are also shown on their own. Rest of World = World minus tracked partners and other ASEAN members.</li>
+      <li>Intra-ASEAN is each economy's trade with the other ten ASEAN members, using only that economy's own reported figures. No mirror figures are compiled for intra-ASEAN trade, so the Mirror column shows "–" for it in the partner table. In years when an economy has not reported its own data (currently, for example, Viet Nam in 2024–2025 and Lao PDR's gap years), it has no Intra-ASEAN value.</li>
       <li>Cambodia, Lao PDR, Myanmar, Brunei and Timor-Leste report late or patchily; treat their recent years with care.</li>
     </ul>
     <p>Source: UN Comtrade</p>
@@ -539,10 +541,8 @@
       const mir = n && n.mirror[p] ? n.mirror[p][yi] : null;
       if (rep == null && mir == null) return;
       const s = shareSeries(iso, flow, p)[yi];
-      const b = mean(baselineIdx().map((i) => shareSeries(iso, flow, p)[i]));
       const tr = document.createElement("tr");
-      [pname(p), fmt0(rep), fmt0(mir), rep != null && mir > 0 ? (rep / mir).toFixed(2) : "–",
-        p === "WLD" ? "100.0" : fmt1(s), p === "WLD" ? "100.0" : fmt1(b)]
+      [pname(p), fmt0(rep), fmt0(mir), p === "WLD" ? "100.0" : fmt1(s)]
         .forEach((t, j) => { const td = document.createElement(j ? "td" : "th"); if (!j) td.scope = "row"; td.textContent = t; tr.append(td); });
       if (p === "WLD") tr.style.fontWeight = "600";
       tb.append(tr);
